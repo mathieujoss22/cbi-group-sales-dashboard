@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Création Beauté — Dashboard Groupe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+/* ===================== Couleurs et typographie (modifiables) ===================== */
+:root{
+  --bg:#F3F1F5;        /* fond de page */
+  --panel:#FFFFFF;     /* fond des cartes */
+  --ink:#1F1B24;       /* texte principal */
+  --muted:#6F6A75;     /* texte secondaire */
+  --line:#E3DEE8;      /* bordures */
+  --plum:#5A2449;      /* couleur principale (année N, boutons) */
+  --plum-soft:#F2E9F0; /* fond des en-têtes de tableau */
+  --sage:#8FA89A;      /* couleur secondaire */
+  --amber:#C4893B;     /* objectifs */
+  --n1:#B9BEC6;        /* année N-1 */
+  --up:#2F7D5B; --down:#B4443A;
+  --sans:"Inter","Segoe UI",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--plum);outline-offset:2px}
+.wrap{max-width:1530px;margin:0 auto;padding:26px}
+
+/* En-tête */
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.eyebrow{color:var(--plum);font-size:12px;letter-spacing:3px;font-weight:800;text-transform:uppercase}
+h1{margin:8px 0;font-size:30px;font-weight:800;letter-spacing:-.01em}
+.sources{color:var(--muted);font-size:12px;max-width:80ch}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+.btn{background:var(--plum);color:#fff;border:1px solid var(--plum);border-radius:9px;padding:11px 13px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.btn:hover{filter:brightness(1.12)} .btn.ghost:hover{border-color:var(--plum)}
+input[type=file]{display:none}
+.notice{display:none;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--plum);border-radius:10px;padding:11px 14px;margin:13px 0 0;font-size:13px;line-height:1.55}
+.notice.error{border-left-color:var(--down);background:#FBF1F0}
+
+/* Cartes */
+.card,.block{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.card h3,.block h2{font-size:15px;font-weight:700;margin:0 0 4px}
+.block .hint{font-size:12.5px;color:var(--muted);margin:0 0 12px;max-width:80ch}
+
+/* Onglets */
+nav.tabs{display:flex;gap:6px;margin:16px 0 12px;overflow-x:auto}
+nav.tabs button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;color:var(--muted);font-weight:650;white-space:nowrap}
+nav.tabs button[aria-selected=true]{background:var(--plum);border-color:var(--plum);color:#fff}
+
+/* Filtres */
+#filters{position:sticky;top:0;z-index:5;margin-bottom:13px;box-shadow:0 6px 16px -14px rgba(31,27,36,.5)}
+.filters-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:1300px){.filters-grid{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:600px){.filters-grid{grid-template-columns:1fr 1fr}}
+.filters-grid label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:1px}
+.filters-grid select{width:100%;background:#FBFAFC;border:1px solid #D9D3DF;border-radius:8px;padding:9px}
+.toggles{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:12px}
+.toggles label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--ink)}
+.warn{color:#8A5A12}
+
+/* Indicateurs */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:19px}
+.kpi .lab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.kpi .val{font-size:25px;font-weight:800;margin-top:9px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.pos{color:var(--up)} .neg{color:var(--down)}
+
+/* Mise en page */
+.row{display:grid;gap:12px;margin-bottom:12px}
+.r-2-1{grid-template-columns:1.3fr 1fr} .r-1-1{grid-template-columns:1fr 1fr} .r-1{grid-template-columns:1fr}
+.chart{position:relative;height:290px}
+.chart.tall{height:380px}
+.tableWrap{overflow:auto;max-height:470px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:var(--plum-soft);color:var(--plum);text-align:left;font-weight:700;padding:9px;white-space:nowrap}
+td{padding:8px 9px;border-bottom:1px solid #EFEBF2;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover td{background:#FAF7FA}
+.callout{font-size:20px;font-weight:700;margin:0 0 10px;max-width:60ch}
+.small{font-size:12.5px;color:var(--muted)}
+section[hidden]{display:none}
+footer{color:var(--muted);font-size:12px;margin:18px 0;max-width:100ch;line-height:1.5}
+
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.r-2-1,.r-1-1{grid-template-columns:1fr}}
+@media (max-width:600px){.wrap{padding:13px}h1{font-size:24px}.kpis{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <div class="eyebrow">Création Beauté • Groupe</div>
+    <h1>Dashboard Groupe — Chiffre d'affaires</h1>
+    <div class="sources" id="sources">Chargement des données…</div>
+  </div>
+  <div class="actions">
+    <label class="btn" for="fileInput">Importer des exports Sage</label>
+    <input id="fileInput" type="file" accept=".xlsx,.xls" multiple>
+    <button class="btn ghost" id="downloadBtn">Télécharger le dashboard à jour</button>
+    <button class="btn ghost" id="csvBtn">Exporter lignes filtrées CSV</button>
+    <button class="btn ghost" id="resetBtn">Réinitialiser les filtres</button>
+  </div>
+</header>
+
+<div class="notice" id="notice" role="status"></div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="overview">Vue d'ensemble</button>
+  <button role="tab" aria-selected="false" data-tab="objectives">Objectifs</button>
+  <button role="tab" aria-selected="false" data-tab="brands">Marques et catégories</button>
+  <button role="tab" aria-selected="false" data-tab="territories">Territoires et canaux</button>
+  <button role="tab" aria-selected="false" data-tab="clients">Clients</button>
+  <button role="tab" aria-selected="false" data-tab="analysis">Analyse commerciale</button>
+  <button role="tab" aria-selected="false" data-tab="china">Chine</button>
+  <button role="tab" aria-selected="false" data-tab="quality">Qualité des données</button>
+</nav>
+
+<div class="card" id="filters">
+  <h3>Filtres interactifs</h3>
+  <div class="filters-grid">
+  <div><label for="fYear">Année</label><select id="fYear"></select></div>
+  <div><label for="fMonth">Mois</label><select id="fMonth"></select></div>
+  <div><label for="fAct">Activité</label><select id="fAct"></select></div>
+  <div><label for="fSoc">Société</label><select id="fSoc"></select></div>
+  <div><label for="fOwn">Type de marque</label><select id="fOwn"></select></div>
+  <div><label for="fCat">Catégorie</label><select id="fCat"></select></div>
+  <div><label for="fBrand">Marque</label><select id="fBrand"></select></div>
+  <div><label for="fZone">Zone</label><select id="fZone"></select></div>
+  <div><label for="fCountry">Pays</label><select id="fCountry"></select></div>
+  <div><label for="fCanal">Catégorie client</label><select id="fCanal"></select></div>
+  <div><label for="fClient">Client</label><select id="fClient"></select></div>
+  </div>
+  <div class="toggles">
+    <label><input type="checkbox" id="tInternal"> Inclure les ventes entre sociétés du groupe (transferts de stock…)</label>
+    <label><input type="checkbox" id="tAdj" checked> Inclure les POSM et remises</label>
+    <span id="periodLabel"></span>
+    <span id="n1Warn" class="warn"></span>
+  </div>
+</div>
+
+<!-- ============ Vue d'ensemble ============ -->
+<section id="tab-overview">
+  <div class="kpis" id="kpis"></div>
+  <div class="row r-2-1">
+    <div class="block"><h2>CA mensuel, comparé à l'année précédente</h2><p class="hint" id="hMonthly"></p><div class="chart"><canvas id="cMonthly"></canvas></div></div>
+    <div class="block"><h2>CA par catégorie</h2><p class="hint">Lignes produits uniquement, hors POSM et remises.</p><div class="chart"><canvas id="cCat"></canvas></div></div>
+  </div>
+  <div class="row r-1-1">
+    <div class="block"><h2>CA par activité</h2><p class="hint">Parfums = CBP et CBI, Cosmétiques = CBC et CB Design. Période sélectionnée et même période l'année précédente.</p><div class="chart"><canvas id="cSoc"></canvas></div></div>
+    <div class="block"><h2>Les 12 premières marques</h2><p class="hint">CA brut, hors POSM et remises.</p><div class="chart"><canvas id="cTopBrands"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ============ Objectifs ============ -->
+<section id="tab-objectives" hidden>
+  <div class="kpis" id="kpisObj"></div>
+  <p class="small" id="objNote" style="margin:-6px 0 16px;max-width:110ch"></p>
+  <div class="row r-1-1">
+    <div class="block"><h2>Réalisé face à l'objectif, par société</h2><p class="hint">Barres claires : objectif annuel. Barres foncées : CA facturé à date.</p><div class="chart"><canvas id="cObjSoc"></canvas></div></div>
+    <div class="block"><h2>CA cumulé depuis janvier</h2><p class="hint">Ligne pointillée : objectif réparti de façon régulière sur l'année.</p><div class="chart"><canvas id="cObjCum"></canvas></div></div>
+  </div>
+  <div class="row r-1">
+    <div class="block"><h2>Détail par société</h2><p class="hint">Le prorata attendu est l'objectif multiplié par la part de l'année écoulée. Le rythme nécessaire est le reste à faire divisé par le nombre de semaines restantes.</p><div class="tableWrap"><table id="tObj"></table></div></div>
+  </div>
+</section>
+
+<!-- ============ Marques et catégories ============ -->
+<section id="tab-brands" hidden>
+  <div class="row r-1-1">
+    <div class="block"><h2>Marques : année en cours et année précédente</h2><p class="hint">CA brut, hors POSM et remises, sur la même période. Le Couvent a été racheté fin juin 2025 : son chiffre 2025 ne couvre qu'une partie de l'année, la comparaison est donc à lire avec prudence. Olivier Claire a été lancée en 2026, sans historique en 2025.</p><div class="chart tall"><canvas id="cBrands"></canvas></div></div>
+    <div class="block"><h2>Détail par marque</h2><p class="hint">Cliquez sur un en-tête pour trier.</p><div class="tableWrap"><table id="tBrands"></table></div></div>
+  </div>
+  <div class="row r-1">
+    <div class="block"><h2>Articles les plus vendus</h2><p class="hint">Les 100 premières références de la sélection.</p><div class="tableWrap"><table id="tArticles"></table></div></div>
+  </div>
+</section>
+
+<!-- ============ Territoires ============ -->
+<section id="tab-territories" hidden>
+  <div class="row r-2-1">
+    <div class="block"><h2>CA par zone, comparé à l'année précédente</h2><p class="hint">La comparaison par zone n'existait pas dans les dashboards par société.</p><div class="chart"><canvas id="cZones"></canvas></div></div>
+    <div class="block"><h2>CA par catégorie de client</h2><p class="hint">Catégorie tarifaire client de Sage, regroupée. C'est la grille de prix du client, qui reflète en grande partie son type.</p><div class="chart"><canvas id="cCanal"></canvas></div></div>
+  </div>
+  <div class="row r-1">
+    <div class="block"><h2>Détail par pays</h2><p class="hint">Cliquez sur un en-tête pour trier.</p><div class="tableWrap"><table id="tCountries"></table></div></div>
+  </div>
+</section>
+
+<!-- ============ Clients ============ -->
+<section id="tab-clients" hidden>
+  <div class="row r-1">
+    <div class="block"><p class="callout" id="paretoText"></p><h2>Concentration du CA : les 25 premiers clients</h2><p class="hint">Barres : CA du client. Courbe : part cumulée du CA total de la sélection.</p><div class="chart tall"><canvas id="cPareto"></canvas></div></div>
+  </div>
+  <div class="row r-1">
+    <div class="block"><h2>Détail par client</h2><p class="hint">Cliquez sur un en-tête pour trier.</p><div class="tableWrap"><table id="tClients"></table></div></div>
+  </div>
+</section>
+
+<!-- ============ Chine ============ -->
+<section id="tab-analysis" hidden>
+  <div class="kpis" id="kpisAna"></div>
+  <div class="row r-2-1">
+    <div class="block"><h2>Saisonnalité : CA cumulé mois par mois</h2><p class="hint" id="hSeason"></p><div class="chart"><canvas id="cSeason"></canvas></div></div>
+    <div class="block"><h2>Poids de chaque mois dans l'année</h2><p class="hint" id="hMonthShare"></p><div class="chart"><canvas id="cMonthShare"></canvas></div></div>
+  </div>
+  <div class="row r-1-1">
+    <div class="block"><h2>Ce qui fait bouger le CA : marques</h2><p class="hint">Écart de CA entre les deux périodes, en euros. Le Couvent n'a qu'une partie de 2025 (rachat fin juin) et Olivier Claire a été lancée en 2026.</p><div class="chart tall"><canvas id="cGrowthBrand"></canvas></div></div>
+    <div class="block"><h2>Ce qui fait bouger le CA : zones</h2><p class="hint">Écart de CA entre les deux périodes, en euros. En 2025, une partie des ventes de l'ancienne base CBI n'avait pas de pays (zone « À classer »), ce qui grossit certaines hausses en 2026.</p><div class="chart tall"><canvas id="cGrowthZone"></canvas></div></div>
+  </div>
+  <div class="row r-1">
+    <div class="block"><h2>Produits : analyse 80/20 et classes A, B, C</h2>
+      <p class="hint">Classe A : les produits qui font 80 % du CA de la sélection ; B : jusqu'à 95 % ; C : le reste. Testeurs, PLV, POSM, honoraires et licences sont exclus. Pour Salvador Dali, les anciennes et les nouvelles références (SD…) d'un même produit sont regroupées. Choisissez une marque dans les filtres pour obtenir son propre classement.</p>
+      <p id="abcText" style="font-size:13.5px;margin:0 0 10px"></p>
+      <div class="tableWrap"><table id="tABC"></table></div></div>
+  </div>
+</section>
+
+<section id="tab-china" hidden>
+  <div class="kpis" id="kpisChina"></div>
+  <div class="row r-2-1">
+    <div class="block"><h2>Chine : ventes par marque et objectifs 2027</h2><p class="hint" id="hChina"></p><div class="chart tall"><canvas id="cChina"></canvas></div></div>
+    <div class="block"><h2>Détail par marque</h2><p class="hint">Ventes de CBI à ses distributeurs chinois (sell-in). Les ventes des distributeurs en magasin ou sur TikTok Shop ne sont pas dans Sage.</p><div class="tableWrap"><table id="tChina"></table></div></div>
+  </div>
+  <div class="row r-1">
+    <div class="block"><h2>Chine : CA mensuel</h2><p class="hint">Avant juin 2025, les ventes de parfums étaient enregistrées dans CBI, qui n'est pas encore dans les données.</p><div class="chart"><canvas id="cChinaMonthly"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ============ Qualité des données ============ -->
+<section id="tab-quality" hidden>
+  <div class="row r-1-1">
+    <div class="block"><h2>Couverture des données par société</h2><p class="hint">Période réellement présente dans chaque export, toutes années confondues.</p><div class="tableWrap"><table id="tCoverage"></table></div></div>
+    <div class="block"><h2>Ce que les règles de calcul ont traité</h2><p class="hint">Montants sur l'ensemble des données importées, sans filtre.</p><div class="tableWrap"><table id="tRules"></table></div></div>
+  </div>
+  <div class="row r-1-1">
+    <div class="block"><h2>Marques à classer</h2><p class="hint">Marques absentes de la table de correspondance. À ajouter dans la configuration.</p><div class="tableWrap"><table id="tUnmappedBrands"></table></div></div>
+    <div class="block"><h2>Pays non reconnus ou absents</h2><p class="hint">Valeurs de la colonne Pays absentes de la table, et ventes sans pays.</p><div class="tableWrap"><table id="tUnmappedCountries"></table></div></div>
+  </div>
+</section>
+
+<footer id="footer">Les règles de calcul (marques, catégories, pays, zones, canaux, sociétés du groupe, objectifs Chine) sont regroupées au début du script, dans la partie « Configuration ».</footer>
+</div>
+
+<!-- Données embarquées : remplacées automatiquement par « Télécharger le dashboard à jour » -->
+<script id="embedded-data" type="application/json">__DATA__</script>
+
+<script>
+"use strict";
+const PRISTINE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+/* =========================================================================
+   CONFIGURATION : tables de correspondance, à faire valider par CBI
+   ========================================================================= */
+const CFG = {
+  SOCIETES: {CBC:"Création Beauté Cosmétique", CBP:"Création Beauté Parfums", CBF:"Création Beauté France", CBI:"Création Beauté International", CBD:"Création Beauté Design", CBFZ:"Création Beauté FZ-LLC (Dubaï)"},
+
+  // Sociétés exclues du périmètre groupe (décision du sponsor, 5 novembre 2026) :
+  // la filiale de Dubaï n'est pas rattachée au groupe et est traitée comme un client externe (distributeur).
+  EXCLUDED_SOCIETES: ["CBFZ"],
+  // Activités : Parfums = CBP + CBI (CBP a racheté Le Couvent en juin 2025, les autres marques y sont passées ensuite),
+  // Cosmétiques = CBC + l'ancienne activité cosmétiques de CB Design, Design = honoraires de l'agence CB Design.
+  LICENCE_CLIENTS: ["PAT MCGRATH","FORMIA"],   // redevances de licence reçues : Pat McGrath (bouche Dali), Formia (Charriol en Asie)
+  // Propriété des marques (réponse du sponsor, 5 novembre 2026)
+  OWN_BRANDS: ["Rexaline","Black Up","Olivier Claire","Le Couvent","Première Note","La Manufacture","Kaloo","Kokeshi","Café","Watt","Taxi"],   // Café, Watt, Taxi : marques à nous, exploitées via Dubaï
+  LICENSED_BRANDS: ["Nubiance","Salvador Dali","Charriol","Les Néréides","Gas Bijoux","Lancel","Zilli","Chantal Thomass"],   // Nubiance sous licence depuis août 2026 ; Chantal Thomass exploitée via Dubaï
+  ENDED_LICENCES: ["Agatha","Lulu Castagnette","Complices","Morgan","Horseball","Clayeux","Pierre Cardin","Régine's"],   // licences qui ne sont plus exploitées (confirmé par le sponsor, 6 novembre 2026)
+  // Canal : regroupement des catégories tarifaires client de Sage
+  CANALS: [
+    ["E-commerce (sites)", ["SITE"]],
+    ["Tarif distributeur et export", ["LOCAL MARKET","DISTRIBUTEUR","EXPORT","EUROPE","DUTY FREE"]],
+    ["Tarif retailer et grands comptes", ["RETAILER","GRANDS COMPTE","PRINTEMPS","CHAINE","CARREFOUR"]],
+    ["Pharmacies", ["PHARMA","PARAPHARMACIE","NEWPHARMA"]],
+    ["Parfumeries, instituts et spas", ["PARFUMERIE","INSTITUT","HOTEL"]],
+    ["Boutiques sous licence", ["BOUTIQUES LICENCIES"]],
+    ["Honoraires", ["HONORAIRE"]],
+    ["Stock et interne", ["STOCK","DISTRIBUTEUR FRANCE CBF"]]
+  ],
+  // Analyse commerciale : seuils des classes A et B (part cumulée du CA)
+  ABC: [0.80, 0.95],
+  // Marques dont les anciennes et nouvelles références sont regroupées par produit (parfum, concentration, contenance)
+  PRODUCT_GROUPING_BRANDS: ["Salvador Dali"],
+  // Clients en double : « base|ancien code » -> [code conservé, nom] (audit qualité des données, 9 novembre 2026).
+  CLIENT_MERGE: {},   // example: {"CBC|OLDCODE": ["NEWCODE", "CLIENT NAME"]} — filled in CBI's own copy, not published
+  // Codes clients qui sont des sociétés ou des boutiques du groupe
+  // (en plus, tout client dont le nom commence par « Création Beauté » est traité comme une société du groupe)
+  GROUP_CODES: [],   // client codes that are group companies or stores — filled in CBI's own copy
+
+  // [marque harmonisée, catégorie, [façons dont elle est écrite dans Sage]]
+  BRANDS: [
+    ["Le Couvent","Parfums",["LE COUVENT"]],
+    ["Première Note","Parfums",["PREMIERE NOTE","PN"]],
+    ["La Manufacture","Parfums",["LA MANUFACTURE PARFUMS","LA MANUFACTURE","LA AMNUFACTURE PARFUMS","LM","LA MANUFACTURE DES CHATEAUX"]],
+    ["Salvador Dali","Parfums",["SALVADOR DALI","PARFUMS SALVADOR DALI","DALI HAUTE PARFUMERIE","DALI"]],
+    ["Zilli","Parfums",["ZILLI","ZL"]],
+    ["Lancel","Parfums",["LANCEL","LANCEL PARFUMS"]],
+    ["Charriol","Parfums",["CHARRIOL","PARFUMS CHARRIOL"]],
+    ["Chantal Thomass","Parfums",["CHANTAL THOMASS"]],
+    ["Les Néréides","Parfums",["LES NEREIDES","NEREIDES"]],
+    ["Gas Bijoux","Parfums",["GAS BIJOUX","GAS"]],
+    ["Agatha","Parfums",["AGATHA"]],
+    ["Lulu Castagnette","Parfums",["LULUCASTAGNETTE","LULU CASTAGNETTE","LULU"]],
+    ["Kaloo","Parfums enfants",["KALOO"]],
+    ["Kokeshi","Parfums enfants",["KOKESHI"]],
+    ["Rexaline","Skincare",["REXALINE"]],
+    ["Olivier Claire","Skincare",["OLIVIER CLAIRE"]],   // compléments alimentaires inclus, à revoir si besoin
+    ["Black Up","Maquillage",["BLACK UP","BLACKUP"]],
+    ["Nubiance","Skincare",["NUBIANCE"]],
+    ["Complices","Parfums",["COMPLICES"]],
+    ["Morgan","Parfums",["MORGAN"]],
+    ["Horseball","Parfums",["HORSEBALL"]],
+    ["Clayeux","Parfums",["CLAYEUX"]],
+    ["Pierre Cardin","Parfums",["PIERRE CARDIN"]],
+    ["Régine's","Parfums",["REGINE","REGINE S"]],
+    ["Watt","Parfums",["WATT","PARFUMS WATT"]],
+    ["Café","Parfums",["CAFE","PARFUMS CAFE"]],
+    ["Taxi","Parfums",["TAXI","PARFUMS TAXI"]],
+    ["Les Parfums Signatures","Parfums",["LES PARFUMS SIGNATURES"]],
+    ["Les Colognes Botaniques","Parfums",["LES COLOGNES BOTANIQUES"]],
+    ["Les Parfums Remarquables","Parfums",["LES PARFUMS REMARQUABLES"]]
+  ],
+  // Valeurs de la colonne Marque qui ne sont pas des marques
+  NON_BRANDS: ["RFA","DETENTION","DIVERS"],
+
+  // [pays harmonisé, zone, [façons dont il est écrit dans Sage]]
+  COUNTRIES: [
+    ["France","France",["FRANCE","CORSE"]],
+    ["Guadeloupe","DOM-TOM",["GUADELOUPE"]],["Martinique","DOM-TOM",["MARTINIQUE"]],["Guyane française","DOM-TOM",["GUYANE FRANCAISE"]],
+    ["Réunion","DOM-TOM",["REUNION"]],["Mayotte","DOM-TOM",["MAYOTTE"]],
+    ["Allemagne","Europe",["ALLEMAGNE","GERMANY"]],["Andorre","Europe",["ANDORRE"]],["Autriche","Europe",["AUTRICHE","AUSTRIA"]],
+    ["Belgique","Europe",["BELGIQUE","BELGIUM"]],["Bulgarie","Europe",["BULGARIE"]],["Chypre","Europe",["CHYPRE"]],["Croatie","Europe",["CROATIE"]],
+    ["Danemark","Europe",["DANEMARK"]],["Espagne","Europe",["ESPAGNE","SPAIN"]],["Estonie","Europe",["ESTONIE"]],["Finlande","Europe",["FINLANDE"]],
+    ["Grèce","Europe",["GRECE"]],["Hongrie","Europe",["HONGRIE"]],["Irlande","Europe",["IRLANDE","IRELAND"]],["Italie","Europe",["ITALIE","ITALY"]],
+    ["Lettonie","Europe",["LETTONIE"]],["Lituanie","Europe",["LITUANIE","LITHUANIA"]],["Luxembourg","Europe",["LUXEMBOURG"]],["Monaco","Europe",["MONACO"]],
+    ["Monténégro","Europe",["MONTENEGRO"]],["Norvège","Europe",["NORVEGE"]],["Pays-Bas","Europe",["PAYS BAS","NETHERLANDS"]],["Pologne","Europe",["POLOGNE","POLAND"]],
+    ["Portugal","Europe",["PORTUGAL"]],["Roumanie","Europe",["ROUMANIE"]],["République tchèque","Europe",["REPUBLIQUE TCHEQUE"]],
+    ["Royaume-Uni","Europe",["ROYAUME UNI","UNITED KINGDOM","UK"]],["Slovaquie","Europe",["SLOVAQUIE"]],["Slovénie","Europe",["SLOVENIE"]],
+    ["Suède","Europe",["SUEDE"]],["Suisse","Europe",["SUISSE","SWITZERLAND"]],
+    ["Russie","Europe de l'Est et CEI",["RUSSIE","RUSSIA","RUSSIAN FEDERATION"]],["Ukraine","Europe de l'Est et CEI",["UKRAINE"]],
+    ["Arménie","Europe de l'Est et CEI",["ARMENIE","ARMENIA"]],["Azerbaïdjan","Europe de l'Est et CEI",["AZERBAIDJAN","AZERBAIJAN"]],
+    ["Géorgie","Europe de l'Est et CEI",["GEORGIE","GEORGIA"]],["Ouzbékistan","Europe de l'Est et CEI",["OUZBEKISTAN"]],
+    ["Turquie","Moyen-Orient",["TURQUIE","TURKEY"]],["Arabie saoudite","Moyen-Orient",["ARABIE SAOUDITE","SAUDI ARABIA"]],
+    ["Émirats arabes unis","Moyen-Orient",["EMIRATS ARABES UNIS","UNITED ARAB EMIRATES","UNITED ARAB EMIRATES (U A E )","UAE"]],
+    ["Irak","Moyen-Orient",["IRAK","IRAQ"]],["Israël","Moyen-Orient",["ISRAEL"]],["Qatar","Moyen-Orient",["QATAR"]],["Yémen","Moyen-Orient",["YEMEN"]],
+    ["Égypte","Moyen-Orient",["EGYPTE","EGYPT"]],["Afghanistan","Moyen-Orient",["AFGHANISTAN"]],
+    ["Chine","Asie-Pacifique",["CHINE","CHINA"]],["Hong Kong","Asie-Pacifique",["HONG KONG"]],["Taïwan","Asie-Pacifique",["TAIWAN"]],
+    ["Japon","Asie-Pacifique",["JAPON","JAPAN"]],["Corée du Sud","Asie-Pacifique",["COREE DU SUD","SOUTH KOREA"]],["Singapour","Asie-Pacifique",["SINGAPOUR","SINGAPORE"]],
+    ["Philippines","Asie-Pacifique",["PHILIPPINES"]],["Indonésie","Asie-Pacifique",["INDONESIE","INDONESIA"]],["Vietnam","Asie-Pacifique",["VIETNAM"]],
+    ["Bangladesh","Asie-Pacifique",["BANGLADESH"]],
+    ["États-Unis","Amériques",["ETATS UNIS","USA","UNITED STATES OF AMERICA (USA)","UNITED STATES"]],["Argentine","Amériques",["ARGENTINE","ARGENTINA"]],
+    ["Paraguay","Amériques",["PARAGUAY"]],["Uruguay","Amériques",["URUGUAY"]],["Saint-Christophe-et-Niévès","Amériques",["SAINT CHRISTOPHE ET NIEVES"]],
+    ["Madagascar","Afrique",["MADAGASCAR"]]
+  ],
+  // Fin du nom des clients web : « CLT CDM DIV VEN WEB FR »
+  WEB_COUNTRY_SUFFIX: {FR:"France",IE:"Irlande",DE:"Allemagne",BE:"Belgique",IT:"Italie",ES:"Espagne",NL:"Pays-Bas",AT:"Autriche",UK:"Royaume-Uni",CH:"Suisse",PT:"Portugal",LU:"Luxembourg"},
+
+  // Objectifs annuels de CA par société (en euros), fixés par la direction
+  OBJECTIVES: { 2026: {"Parfums":0, "Cosmétiques":0, "France (CBF)":0} },   // objectives by activity, in euros — set in CBI's own copy
+  OBJECTIVES_NOTE: "Objectifs par activité, à renseigner dans la configuration.",
+
+  // China 2027 targets by brand (gross revenue, euros) — set in CBI's own copy
+  CHINA_TARGETS_2027: {}
+};
+
+/* =========================================================================
+   Outils
+   ========================================================================= */
+const MONTHS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const $ = id => document.getElementById(id);
+const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[-_'’.]/g," ").replace(/\s+/g," ").trim();
+const eur = v => new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(v)) + " €";
+const short = v => { const a=Math.abs(v); if(a>=1e6) return (v/1e6).toFixed(a>=1e7?1:2).replace(".",",")+" M€"; if(a>=1e3) return Math.round(v/1e3)+" k€"; return Math.round(v)+" €"; };
+const pct = (a,b) => (b && b!==0) ? (a-b)/Math.abs(b) : null;
+const pctTxt = p => p===null ? "—" : (p>=0?"+":"") + (p*100).toFixed(1).replace(".",",") + " %";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sumBy = (rows, key) => { const m=new Map(); for(const r of rows){ const k=typeof key==="function"?key(r):r[key]; m.set(k,(m.get(k)||0)+r.ca);} return m; };
+const titleCase = s => String(s).toLowerCase().replace(/(^|[\s'-])\p{L}/gu, m => m.toUpperCase());
+
+/* Index des tables de correspondance */
+const BRAND_IDX = new Map(), COUNTRY_IDX = new Map(), ZONE_OF = new Map();
+CFG.BRANDS.forEach(([name,cat,aliases]) => [name,...aliases].forEach(a => BRAND_IDX.set(norm(a),{brand:name,cat})));
+CFG.COUNTRIES.forEach(([name,zone,aliases]) => { ZONE_OF.set(name,zone); [name,...aliases].forEach(a => COUNTRY_IDX.set(norm(a),name)); });
+const NON_BRANDS = new Set(CFG.NON_BRANDS.map(norm));
+const GROUP_CODES = new Set(CFG.GROUP_CODES.map(norm));
+const COUNTRY_KEYS = [...COUNTRY_IDX.keys()].filter(k => k.length > 3).sort((a,b)=>b.length-a.length);
+const BRAND_KEYS = [...BRAND_IDX.keys()].filter(k => k.length > 3).sort((a,b)=>b.length-a.length);
+
+/* =========================================================================
+   Données : décodage, harmonisation, encodage
+   ========================================================================= */
+let RAW = [];      // lignes telles qu'importées
+let ROWS = [];     // lignes harmonisées
+let SOURCES = {};  // fichier et date par société
+
+function decode(payload){
+  const F = payload.fields, D = payload.dicts;
+  return payload.rows.map(a => { const o={}; F.forEach((f,i)=>{ const v=a[i]; o[f] = (D[f] ? (v<0?null:D[f][v]) : v); }); return o; });
+}
+function encode(raw){
+  const F=["soc","code","client","ref","desig","ca","an","mois","marque","region","pays","rep","cattarif","famille"];
+  const num=new Set(["ca","an","mois"]); const dicts={}, idx={};
+  F.filter(f=>!num.has(f)).forEach(f=>{dicts[f]=[]; idx[f]=new Map();});
+  const rows = raw.map(o => F.map(f => {
+    if(num.has(f)) return f==="ca" ? Math.round((o[f]||0)*100)/100 : (o[f]|0);
+    const v=o[f]; if(v===null||v===undefined||String(v).trim()==="") return -1;
+    const s=String(v); if(!idx[f].has(s)){ idx[f].set(s,dicts[f].length); dicts[f].push(s);} return idx[f].get(s);
+  }));
+  return {v:1, fields:F, dicts, rows, sources:SOURCES};
+}
+
+function harmonize(r){
+  const desigN = norm(r.desig), brandN = norm(r.marque), clientN = norm(r.client), regionN = norm(r.region);
+  // 1. Ligne produit, ou POSM et remises
+  const isAdj = !brandN || NON_BRANDS.has(brandN) || /^POSM/.test(desigN) || /RABAIS|REMISE|RISTOURNE/.test(desigN);
+  let brand, cat, unmappedBrand = false;
+  const info = BRAND_IDX.get(brandN);
+  if (info) { brand = info.brand; cat = info.cat; }
+  else if (brandN && !NON_BRANDS.has(brandN)) { brand = titleCase(r.marque.trim()); cat = "À classer"; unmappedBrand = true; }
+  else { const k = BRAND_KEYS.find(k => desigN.includes(k)); brand = k ? BRAND_IDX.get(k).brand : "Non attribuée"; cat = k ? BRAND_IDX.get(k).cat : "—"; }
+  let adj = isAdj, act;
+  const posmLike = /^POSM/.test(desigN) || /RABAIS|REMISE|RISTOURNE/.test(desigN) || NON_BRANDS.has(brandN);
+  if (CFG.LICENCE_CLIENTS.some(k => clientN.includes(k)) && !posmLike) { adj = false; brand = clientN.includes("FORMIA") ? "Licence Charriol (Formia)" : "Licence Salvador Dali (Pat McGrath)"; cat = "Licences"; act = "Licences"; }
+  else if ((r.soc === "CBD" || /HONORAIRE|PRESTATION/.test(norm(r.famille)) || /HONORAIRE/.test(desigN)) && !brandN && !posmLike) { adj = false; brand = "Création Beauté Design"; cat = "Design (honoraires)"; act = "Design (honoraires)"; }
+  if (adj) cat = "POSM et remises";
+  if (!act) act = (r.soc==="CBP"||r.soc==="CBI") ? "Parfums" : (r.soc==="CBC"||r.soc==="CBD") ? "Cosmétiques" : r.soc==="CBF" ? "France (CBF)" : (CFG.SOCIETES[r.soc]||r.soc);
+
+  // 2. Pays et zone
+  let country, countrySource = "export", unmappedCountry = false;
+  if (r.pays && String(r.pays).trim()) {
+    country = COUNTRY_IDX.get(norm(r.pays));
+    if (!country) { country = titleCase(String(r.pays).trim()); unmappedCountry = true; }
+  } else if (r.soc === "CBF") { country = "France"; countrySource = "règle CBF"; }
+  else {
+    const k = COUNTRY_KEYS.find(k => (" "+clientN+" ").includes(" "+k+" "));
+    const suf = clientN.split(" ").pop();
+    if (k) { country = COUNTRY_IDX.get(k); countrySource = "nom du client"; }
+    else if (/WEB|E COMMERCE/.test(clientN) && CFG.WEB_COUNTRY_SUFFIX[suf]) { country = CFG.WEB_COUNTRY_SUFFIX[suf]; countrySource = "nom du client"; }
+    else if (/(E COMMERCE|MARKETPLACE) EUROPE/.test(regionN)) { country = "Europe, pays non précisé"; countrySource = "région e-commerce"; }
+    else if (/(E COMMERCE|MARKETPLACE) EXPORT/.test(regionN)) { country = "Export, pays non précisé"; countrySource = "région e-commerce"; }
+    else { country = "Non précisé"; countrySource = "absent"; }
+  }
+  const zone = country === "Europe, pays non précisé" ? "Europe" : country === "Export, pays non précisé" ? "Non précisé"
+             : country === "Non précisé" ? "Non précisé" : (ZONE_OF.get(country) || "À classer");
+
+  // 3. Canal
+  let canal;
+  if (r.cattarif && String(r.cattarif).trim()) {
+    const c = norm(r.cattarif);
+    const hit = CFG.CANALS.find(([, keys]) => keys.some(k => k==="DISTRIBUTEUR FRANCE CBF" ? c===k : c.startsWith(k) || c.includes(k)));
+    const cbf = CFG.CANALS.find(([g]) => g==="Stock et interne")[1].some(k => c===k);
+    canal = cbf ? "Stock et interne" : hit ? hit[0] : "Autres";
+  } else if (regionN.includes("MARKETPLACE") || clientN.includes("AMAZON")) canal = "Marketplace";
+  else if (regionN.includes("E COMMERCE") || clientN.includes("E COMMERCE") || /\bWEB\b/.test(clientN) || clientN.includes("ECOM")) canal = "E-commerce";
+  else canal = "Distribution";
+
+  const own = (cat==="POSM et remises"||cat==="Design (honoraires)"||cat==="Licences") ? "—"
+            : CFG.OWN_BRANDS.includes(brand) ? "Marque du groupe" : CFG.LICENSED_BRANDS.includes(brand) ? "Marque sous licence" : CFG.ENDED_LICENCES.includes(brand) ? "Licence terminée" : "À confirmer";
+  return {
+    ...(() => { const m = CFG.CLIENT_MERGE[r.soc+"|"+String(r.code ?? "").trim()];
+      return { ckey: m ? m[0] : String(r.code ?? "").trim(), cname: m ? m[1] : (String(r.client ?? "").trim() || String(r.code ?? "")), merged: !!m }; })(),
+    own, soc: r.soc, code: String(r.code ?? ""), client: String(r.client ?? "").trim() || String(r.code ?? ""), famille: r.famille || "",
+    ref: r.ref || "", desig: r.desig || "", ca: +r.ca || 0, an: +r.an || 0, mois: +r.mois || 0,
+    brand, cat, isAdj: adj, act, unmappedBrand, rawBrand: r.marque, country, countrySource, unmappedCountry, rawCountry: r.pays,
+    zone, canal, internal: GROUP_CODES.has(norm(r.code)) || (/^CREATION BEAUT(E|Y)\b/.test(clientN) && !/\bFZ\b/.test(clientN))
+  };
+}
+
+let EXCLUDED = [];
+function rebuild(){
+  const ex = new Set(CFG.EXCLUDED_SOCIETES);
+  EXCLUDED = RAW.filter(r => ex.has(r.soc));
+  ROWS = RAW.filter(r => !ex.has(r.soc)).map(harmonize);
+}
+
+/* =========================================================================
+   Import des exports Sage BI
+   ========================================================================= */
+const HEADERS = {
+  "CODE CLIENT":"code","INTITULE CLIENT":"client","REFERENCE ARTICLE":"ref","DESIGNATION ARTICLE":"desig","CA HT NET":"ca",
+  "ANNEE":"an","MOIS":"mois","MARQUE":"marque","REGION":"region","PAYS":"pays","REPRESENTANT CLIENT":"rep","REPRESENTANT":"rep",
+  "SOCIETE":"soc","CATEGORIE TARIFAIRE CLIENT":"cattarif","LIBELLE FAMILLE":"famille","CATEGORIE TARIFAIRE":"cattarif","CATEGORIES TARIFAIRES":"cattarif","FAMILLE":"famille","FAMILLE ARTICLES":"famille","FAMILLE ARTICLE":"famille","INTITULE FAMILLE":"famille"
+};
+function socFromName(v){
+  const n = norm(v);
+  if (/DESIGN/.test(n) || /\bCBD\b/.test(n)) return "CBD";
+  if (/\bFZ\b/.test(n) || /\bCBFZ\b/.test(n)) return "CBFZ";
+  if (/COSMETIQ/.test(n) || /\bCBC\b/.test(n)) return "CBC";
+  if (/PARFUM/.test(n) || /\bCBP\b/.test(n)) return "CBP";
+  if (/BEAUTE FRANCE/.test(n) || /\bCBF\b/.test(n)) return "CBF";
+  if (/INTERNATIONAL/.test(n) || /\bCBI\b/.test(n)) return "CBI";
+  return null;
+}
+async function importFiles(files){
+  const msgs = [], errors = []; let added = [];
+  for (const file of files){
+    try{
+      const wb = XLSX.read(await file.arrayBuffer(), {type:"array"});
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:null});
+      const h = aoa.findIndex(row => row && row.some(c => norm(c) === "CODE CLIENT"));
+      if (h < 0) { errors.push(`${file.name} : la colonne « Code Client » est introuvable. Vérifiez qu'il s'agit bien d'un export Sage BI.`); continue; }
+      const map = aoa[h].map(c => HEADERS[norm(c)] || null);
+      const hasSoc = map.includes("soc");
+      const fileSoc = socFromName(file.name.replace(/\.xlsx?$/i,"").replace(/[_]/g," "));
+      if (!hasSoc && !fileSoc) { errors.push(`${file.name} : impossible de savoir de quelle société viennent les ventes. Ajoutez la colonne « Société » dans l'extraction Sage BI, ou mettez CBC, CBP ou CBF dans le nom du fichier.`); continue; }
+      const rows = [];
+      for (let i=h+1;i<aoa.length;i++){
+        const a = aoa[i]; if (!a) continue; const o = {};
+        map.forEach((k,j)=>{ if(k) o[k]=a[j]; });
+        if (o.code===null || o.code===undefined || String(o.code).trim()==="") continue;   // ligne de total
+        o.soc = hasSoc ? (socFromName(o.soc) || String(o.soc)) : fileSoc;
+        o.ca = +o.ca || 0; o.an = +o.an || 0; o.mois = +o.mois || 0;
+        rows.push(o);
+      }
+      const socs = [...new Set(rows.map(r=>r.soc))];
+      const keys = new Set(rows.map(r => r.soc+"|"+r.an));   // une même société et une même année sont remplacées, le reste est conservé
+      RAW = RAW.filter(r => !keys.has(r.soc+"|"+r.an)).concat(rows);
+      const today = new Date().toISOString().slice(0,10);
+      socs.forEach(s => { const prev = SOURCES[s]; SOURCES[s] = (prev && prev.date===today && !prev.file.includes(file.name)) ? {file:prev.file+" + "+file.name, date:today} : {file:file.name, date:today}; });
+      added.push(...socs);
+      const yrs = [...new Set(rows.map(r=>r.an))].filter(Boolean).sort().join(" et ");
+      msgs.push(`${file.name} : ${rows.length.toLocaleString("fr-FR")} lignes importées pour ${socs.join(", ")} (${yrs}).`);
+      if (rows.length >= 65535) errors.push(`${file.name} contient exactement ${rows.length.toLocaleString("fr-FR")} lignes : c'est la limite des anciens fichiers Excel, l'extraction est probablement coupée. Faites une extraction par année (2025, puis 2026) et importez les deux fichiers ensemble.`);
+    }catch(e){ errors.push(`${file.name} : lecture impossible (${e.message}).`); }
+  }
+  rebuild(); fillFilters(); render();
+  notify([...msgs, ...errors].join("<br>"), errors.length>0);
+}
+function notify(html, isError){ const n=$("notice"); n.innerHTML=html; n.className="notice"+(isError?" error":""); n.style.display=html?"block":"none"; }
+
+/* Téléchargement d'une copie autonome avec les données actuelles */
+/* Export CSV des lignes filtrées (mêmes filtres et même période que l'écran) */
+function exportCSV(){
+  readFilters();
+  const rows = period(base(ROWS), S.year);
+  const cols = [["Société","soc"],["Code client","code"],["Client","client"],["Référence","ref"],["Désignation","desig"],["Année","an"],["Mois","mois"],
+    ["Marque","brand"],["Catégorie","cat"],["Pays","country"],["Zone","zone"],["Catégorie client","canal"],["Famille","famille"],["Société du groupe",r=>r.internal?"Oui":"Non"],["POSM ou remise",r=>r.isAdj?"Oui":"Non"],["CA HT net",r=>String(r.ca).replace(".",",")]];
+  const q = v => { const s=String(v??""); return /[";\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const lines = [cols.map(c=>c[0]).join(";")].concat(rows.map(r => cols.map(([,k]) => q(typeof k==="function"?k(r):r[k])).join(";")));
+  const blob = new Blob(["\ufeff"+lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "Lignes_filtrees_" + new Date().toISOString().slice(0,10).replace(/-/g,"") + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  notify(`${rows.length.toLocaleString("fr-FR")} lignes exportées dans le fichier CSV.`, false);
+}
+function download(){
+  const json = JSON.stringify(encode(RAW)).replace(/</g,"\\u003c");
+  const html = PRISTINE.replace(/(<script id="embedded-data" type="application\/json">)[\s\S]*?(<\/script>)/, (m,a,b)=> a + json + b);
+  const blob = new Blob([html], {type:"text/html"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "Dashboard_Groupe_CBI_" + new Date().toISOString().slice(0,10).replace(/-/g,"") + ".html";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* =========================================================================
+   Filtres
+   ========================================================================= */
+const F_IDS = {year:"fYear",month:"fMonth",act:"fAct",own:"fOwn",soc:"fSoc",cat:"fCat",brand:"fBrand",zone:"fZone",country:"fCountry",canal:"fCanal",client:"fClient"};
+const S = {year:null,month:"",act:"",own:"",soc:"",cat:"",brand:"",zone:"",country:"",canal:"",client:"",internal:false,adj:true};
+
+function options(sel, values, allLabel, keep){
+  sel.innerHTML = (allLabel!==null ? `<option value="">${allLabel}</option>` : "") + values.map(v => `<option value="${esc(v[0])}">${esc(v[1])}</option>`).join("");
+  if (keep!==undefined && [...sel.options].some(o=>o.value===String(keep))) sel.value = keep;
+}
+function fillFilters(){
+  const years = [...new Set(ROWS.map(r=>r.an))].filter(Boolean).sort((a,b)=>b-a);
+  if (!years.includes(S.year)) S.year = years[0];
+  options($("fYear"), years.map(y=>[y,y]), null, S.year);
+  options($("fMonth"), MONTHS.map((m,i)=>[i+1, m]), "Depuis janvier", S.month);
+  const uniq = (key, sortFn) => [...new Set(ROWS.map(r=>r[key]))].filter(v=>v!==undefined&&v!==null&&v!=="").sort(sortFn || ((a,b)=>String(a).localeCompare(String(b),"fr")));
+  options($("fAct"), uniq("act").map(v=>[v,v]), "Toutes", S.act);
+  options($("fOwn"), uniq("own").filter(v=>v!=="—").map(v=>[v,v]), "Tous", S.own);
+  options($("fSoc"), uniq("soc").map(s=>[s, `${s} (${CFG.SOCIETES[s]||s})`]), "Toutes", S.soc);
+  options($("fCat"), uniq("cat").map(v=>[v,v]), "Toutes", S.cat);
+  options($("fBrand"), uniq("brand").map(v=>[v,v]), "Toutes", S.brand);
+  options($("fZone"), uniq("zone").map(v=>[v,v]), "Toutes", S.zone);
+  options($("fCountry"), uniq("country").map(v=>[v,v]), "Tous", S.country);
+  options($("fCanal"), uniq("canal").map(v=>[v,v]), "Tous", S.canal);
+  const clients = new Map(); ROWS.forEach(r => { if(!clients.has(r.ckey)) clients.set(r.ckey, r.cname); });
+  options($("fClient"), [...clients].sort((a,b)=>a[1].localeCompare(b[1],"fr")).map(([c,n])=>[c, `${n} (${c})`]), "Tous", S.client);
+}
+function readFilters(){
+  for (const [k,id] of Object.entries(F_IDS)) S[k] = $(id).value;
+  S.year = +S.year; S.month = S.month ? +S.month : "";
+  S.internal = $("tInternal").checked; S.adj = $("tAdj").checked;
+}
+function base(rows, ignore = []){
+  return rows.filter(r =>
+    (ignore.includes("act") || !S.act || r.act===S.act) &&
+    (ignore.includes("own") || !S.own || r.own===S.own) &&
+    (ignore.includes("soc") || !S.soc || r.soc===S.soc) &&
+    (ignore.includes("cat") || !S.cat || r.cat===S.cat) &&
+    (ignore.includes("brand") || !S.brand || r.brand===S.brand) &&
+    (ignore.includes("zone") || !S.zone || r.zone===S.zone) &&
+    (ignore.includes("country") || !S.country || r.country===S.country) &&
+    (ignore.includes("canal") || !S.canal || r.canal===S.canal) &&
+    (ignore.includes("client") || !S.client || r.ckey===S.client) &&
+    (S.internal || !r.internal) && (S.adj || !r.isAdj));
+}
+/* Période comparable : mêmes mois en N et N-1 (cumul depuis janvier jusqu'au dernier mois disponible en N) */
+function months(){
+  if (S.month) return [S.month];
+  let maxM = Math.max(0, ...ROWS.filter(r=>r.an===S.year).map(r=>r.mois));
+  const ref = asOfDate();
+  if (S.year === ref.getFullYear()) {
+    maxM = Math.min(maxM, ref.getMonth()+1);                       // ignore les lignes datées dans le futur
+    if (maxM === ref.getMonth()+1) maxM -= 1;                        // mois en cours exclu : comparaison sur les mois complets
+  }
+  return Array.from({length:Math.max(maxM,0)}, (_,i)=>i+1);
+}
+function period(rows, year){ const ms = new Set(months()); return rows.filter(r => r.an===year && ms.has(r.mois)); }
+function periodLabel(){
+  const ms = months(); if (!ms.length) return "";
+  const txt = S.month ? `${MONTHS[S.month-1]} ${S.year}` : `janvier à ${MONTHS[ms[ms.length-1]-1]} ${S.year}`;
+  return `Période : ${txt}, comparée à la même période ${S.year-1}.`;
+}
+
+function partialN1(){
+  const ms = months(), y = S.year-1; if (!ms.length) return "";
+  const socs = [...new Set(period(base(ROWS),S.year).map(r=>r.act))].sort();
+  const notes = socs.map(soc => {
+    const have = new Set(ROWS.filter(r=>r.act===soc && r.an===y).map(r=>r.mois));
+    const miss = ms.filter(m=>!have.has(m));
+    if (!miss.length) return null;
+    if (miss.length===ms.length) return `${soc} n'a aucune vente ${y} dans les données`;
+    return `${soc} n'a pas de données de ${MONTHS[miss[0]-1]} à ${MONTHS[miss[miss.length-1]-1]} ${y}`;
+  }).filter(Boolean);
+  return notes.length ? `Comparaison partielle : ${notes.join(", ")}.` : "";
+}
+
+/* =========================================================================
+   Graphiques
+   ========================================================================= */
+const CH = {};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PALETTE = () => [css("--plum"), css("--sage"), css("--amber"), "#5B7290", "#C77B8E", "#8C8A4E", "#9AA0A8", "#3E6E73"];
+function draw(id, cfg){
+  if (CH[id]) CH[id].destroy();
+  const ctx = $(id); if (!ctx || typeof Chart==="undefined") return;
+  CH[id] = new Chart(ctx, cfg);
+}
+function baseOpts(extra = {}){
+  return Object.assign({
+    responsive:true, maintainAspectRatio:false, animation:false,
+    plugins:{ legend:{position:"top",align:"start",labels:{boxWidth:10,boxHeight:10,usePointStyle:true}},
+      tooltip:{callbacks:{label:c => `${c.dataset.label ? c.dataset.label+" : " : ""}${eur(c.parsed.y ?? c.parsed.x ?? c.parsed)}`}}},
+    scales:{ x:{grid:{display:false}}, y:{grid:{color:"#EEF0EC"}, ticks:{callback:v=>short(v)}} }
+  }, extra);
+}
+function hbarOpts(){
+  const o = baseOpts({indexAxis:"y"});
+  o.scales = { x:{grid:{color:"#EEF0EC"}, ticks:{callback:v=>short(v)}}, y:{grid:{display:false}, ticks:{autoSkip:false}} };
+  o.plugins.tooltip.callbacks.label = c => `${c.dataset.label ? c.dataset.label+" : " : ""}${eur(c.parsed.x)}`;
+  return o;
+}
+
+/* =========================================================================
+   Tableaux triables
+   ========================================================================= */
+function table(id, cols, rows, sortIdx = 1){
+  const el = $(id); el.dataset.sort = el.dataset.sort || String(sortIdx);
+  const draw = () => {
+    const si = +el.dataset.sort, asc = el.dataset.asc === "1";
+    const sorted = [...rows].sort((a,b)=>{ const x=a[si], y=b[si]; const r=(typeof x==="number"&&typeof y==="number")?x-y:String(x).localeCompare(String(y),"fr"); return asc? r : -r; });
+    el.innerHTML = `<thead><tr>${cols.map((c,i)=>`<th class="${c.num?"num":""}" data-i="${i}" style="cursor:pointer">${esc(c.t)}${i===si?(asc?" ↑":" ↓"):""}</th>`).join("")}</tr></thead>` +
+      `<tbody>${sorted.map(r=>`<tr>${r.map((v,i)=>`<td class="${cols[i].num?"num":""}${cols[i].cls?(" "+cols[i].cls(v)):""}">${cols[i].f?cols[i].f(v):esc(v)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    el.querySelectorAll("th").forEach(th => th.onclick = () => { const i=th.dataset.i; if (el.dataset.sort===i) el.dataset.asc = el.dataset.asc==="1"?"0":"1"; else { el.dataset.sort=i; el.dataset.asc="0"; } draw(); });
+  };
+  draw();
+}
+const C_EUR = t => ({t, num:true, f:v=>eur(v)});
+const C_PCT = t => ({t, num:true, f:v=>v===null?"—":pctTxt(v), cls:v=>v===null?"":(v>=0?"pos":"neg")});
+const C_SHARE = t => ({t, num:true, f:v=>(v*100).toFixed(1).replace(".",",")+" %"});
+
+/* =========================================================================
+   Rendu
+   ========================================================================= */
+let TAB = "overview", N1WARN = "";
+function render(){
+  readFilters();
+  $("periodLabel").textContent = periodLabel();
+  N1WARN = partialN1(); $("n1Warn").textContent = TAB==="objectives" ? "" : N1WARN;
+  $("filters").style.display = (TAB==="quality"||TAB==="china") ? "none" : "";
+  renderSources();
+  ({overview:rOverview, objectives:rObjectives, brands:rBrands, territories:rTerritories, clients:rClients, analysis:rAnalysis, china:rChina, quality:rQuality})[TAB]();
+}
+function renderSources(){
+  const parts = Object.keys(SOURCES).sort().map(s => `${s} (${SOURCES[s].file}, ${new Date(SOURCES[s].date).toLocaleDateString("fr-FR")})`);
+  $("sources").textContent = parts.length ? `Sources : ${parts.join(", ")}. ${ROWS.length.toLocaleString("fr-FR")} lignes de vente.` : "Aucune donnée. Importez les exports Sage BI de CBC, CBP et CBF.";
+}
+function kpiHTML(items){
+  return items.map(k => `<div class="kpi"><div class="lab">${k.lab}</div><div class="val ${k.cls||""}">${k.val}</div><div class="sub">${k.sub||""}</div></div>`).join("");
+}
+
+function rOverview(){
+  const b = base(ROWS), N = period(b,S.year), P = period(b,S.year-1);
+  const caN = N.reduce((s,r)=>s+r.ca,0), caP = P.reduce((s,r)=>s+r.ca,0);
+  const adj = N.filter(r=>r.isAdj).reduce((s,r)=>s+r.ca,0);
+  const clients = new Set(N.filter(r=>r.ca!==0 && !r.isAdj).map(r=>r.code)).size;
+  const brands = new Set(N.filter(r=>r.ca!==0 && !r.isAdj).map(r=>r.brand)).size;
+  const g = pct(caN,caP);
+  $("kpis").innerHTML = kpiHTML([
+    {lab:"CA HT facturé", val:short(caN), sub:`${N.length.toLocaleString("fr-FR")} lignes de vente`},
+    {lab:`Évolution vs ${S.year-1}`, val:pctTxt(g), cls:g===null?"":(g>=0?"pos":"neg"), sub: N1WARN ? `${short(caP)}, comparaison partielle` : `${short(caP)} sur la même période`},
+    {lab:"Clients actifs", val:clients.toLocaleString("fr-FR"), sub:"Clients avec CA non nul"},
+    {lab:"Marques actives", val:brands, sub:"Dans la sélection"},
+    {lab:"Dont POSM et remises", val:short(adj), sub:S.adj?"Déduits du CA facturé":"Exclus par le filtre"}
+  ]);
+  // Mensuel
+  const mN = sumBy(N,"mois"), mP = sumBy(P,"mois"), ms = months();
+  $("hMonthly").textContent = `Barres : ${S.year}. Ligne : ${S.year-1}.`;
+  draw("cMonthly",{type:"bar",data:{labels:ms.map(m=>MONTHS[m-1]),datasets:[
+    {label:String(S.year),data:ms.map(m=>mN.get(m)||0),backgroundColor:css("--plum"),borderRadius:3},
+    {label:String(S.year-1),type:"line",data:ms.map(m=>mP.get(m)||0),borderColor:css("--n1"),backgroundColor:css("--n1"),borderWidth:2,pointRadius:3,tension:.25}]},options:baseOpts()});
+  // Catégories
+  const cats = [...sumBy(N.filter(r=>!r.isAdj),"cat")].filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  draw("cCat",{type:"doughnut",data:{labels:cats.map(c=>c[0]),datasets:[{data:cats.map(c=>c[1]),backgroundColor:PALETTE(),borderColor:"#fff",borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:"62%",plugins:{legend:{position:"right",labels:{boxWidth:10,usePointStyle:true}},tooltip:{callbacks:{label:c=>`${c.label} : ${eur(c.parsed)}`}}}}});
+  // Sociétés
+  const sN = sumBy(N,"act"), sP = sumBy(P,"act"), socs = [...new Set([...sN.keys(),...sP.keys()])].sort((a,b)=>(sN.get(b)||0)-(sN.get(a)||0));
+  draw("cSoc",{type:"bar",data:{labels:socs,datasets:[
+    {label:String(S.year),data:socs.map(s=>sN.get(s)||0),backgroundColor:css("--plum"),borderRadius:3},
+    {label:String(S.year-1),data:socs.map(s=>sP.get(s)||0),backgroundColor:css("--n1"),borderRadius:3}]},options:baseOpts()});
+  // Top marques
+  const tb = [...sumBy(N.filter(r=>!r.isAdj),"brand")].sort((a,b)=>b[1]-a[1]).slice(0,12);
+  draw("cTopBrands",{type:"bar",data:{labels:tb.map(x=>x[0]),datasets:[{label:String(S.year),data:tb.map(x=>x[1]),backgroundColor:css("--plum"),borderRadius:3}]},options:Object.assign(hbarOpts(),{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.x)}}}})});
+}
+
+function asOfDate(){
+  const ds = Object.values(SOURCES).map(x=>x.date).filter(Boolean).sort();
+  return ds.length ? new Date(ds[ds.length-1]+"T12:00:00") : new Date();
+}
+function rObjectives(){
+  const y = S.year, obj = CFG.OBJECTIVES[y];
+  if (!obj) { $("kpisObj").innerHTML = kpiHTML([{lab:"Objectifs", val:"—", sub:`Aucun objectif saisi pour ${y}`}]); $("objNote").textContent=""; ["cObjSoc","cObjCum"].forEach(id=>{ if(CH[id]) CH[id].destroy(); }); $("tObj").innerHTML=""; return; }
+  const asOf = asOfDate(), start = new Date(y,0,1), end = new Date(y,11,31,23,59);
+  const day = 864e5, yearDays = (end-start)/day;
+  const elapsed = Math.min(Math.max((asOf-start)/day,0), yearDays), frac = elapsed/yearDays;
+  const weeksLeft = Math.max((end-asOf)/day/7, 0), weeksDone = Math.max(elapsed/7, 1);
+  const socs = Object.keys(obj).filter(s=>!S.act || s===S.act);
+  const rows = ROWS.filter(r=>r.an===y && socs.includes(r.act) && (S.internal||!r.internal) && (S.adj||!r.isAdj));
+  const real = sumBy(rows,"act");
+  const lines = socs.map(s=>{ const t=obj[s], rl=real.get(s)||0, rest=Math.max(t-rl,0);
+    return {s, t, rl, pct:rl/t, pro:t*frac, gap:rl-t*frac, rest, need:weeksLeft?rest/weeksLeft:0, pace:rl/weeksDone}; });
+  const T = lines.reduce((a,l)=>({t:a.t+l.t, rl:a.rl+l.rl}),{t:0,rl:0});
+  const rest = Math.max(T.t-T.rl,0), gap = T.rl - T.t*frac;
+  $("kpisObj").innerHTML = kpiHTML([
+    {lab:`Objectif ${y}`, val:short(T.t), sub: socs.map(s=>`${s} ${short(obj[s])}`).join(", ")},
+    {lab:"Réalisé à date", val:short(T.rl), sub:`${(T.rl/T.t*100).toFixed(0)} % de l'objectif`},
+    {lab:"Reste à faire", val:short(rest), sub:`D'ici le 31 décembre, soit ${weeksLeft.toFixed(1).replace(".",",")} semaines`},
+    {lab:"Rythme nécessaire", val:short(weeksLeft?rest/weeksLeft:0)+" / sem.", sub:`Contre ${short(T.rl/weeksDone)} par semaine depuis janvier`},
+    {lab:"Écart au prorata", val:(gap>=0?"+":"")+short(gap), cls:gap>=0?"pos":"neg", sub:`${(frac*100).toFixed(0)} % de l'année écoulée au ${asOf.toLocaleDateString("fr-FR")}`}
+  ]);
+  $("objNote").textContent = `Données arrêtées au ${asOf.toLocaleDateString("fr-FR")}. Les objectifs sont fixés par activité : seuls les filtres Année et Activité s'appliquent à cet onglet. ${CFG.OBJECTIVES_NOTE}`;
+  draw("cObjSoc",{type:"bar",data:{labels:lines.map(l=>l.s),datasets:[
+    {label:"Objectif",data:lines.map(l=>l.t),backgroundColor:"rgba(196,137,59,.28)",borderColor:css("--amber"),borderWidth:1,borderRadius:3,grouped:false,barPercentage:.9},
+    {label:"Réalisé",data:lines.map(l=>l.rl),backgroundColor:css("--plum"),borderRadius:3,grouped:false,barPercentage:.5}]},options:hbarOpts()});
+  const maxM = Math.max(0,...rows.map(r=>r.mois)); const byM = sumBy(rows,"mois"); let c=0;
+  const cum = Array.from({length:12},(_,i)=>{ if(i+1>maxM) return null; c+=byM.get(i+1)||0; return c; });
+  draw("cObjCum",{type:"line",data:{labels:MONTHS,datasets:[
+    {label:"Réalisé cumulé",data:cum,borderColor:css("--plum"),backgroundColor:css("--plum"),borderWidth:2.5,pointRadius:3,tension:.2},
+    {label:"Objectif au prorata",data:MONTHS.map((_,i)=>T.t*(i+1)/12),borderColor:css("--amber"),borderDash:[6,5],borderWidth:2,pointRadius:0}]},options:baseOpts()});
+  table("tObj",[{t:"Société"},C_EUR("Objectif"),C_EUR("Réalisé"),{t:"Atteint",num:true,f:v=>(v*100).toFixed(0)+" %"},C_EUR("Prorata attendu"),
+    {t:"Écart au prorata",num:true,f:v=>(v>=0?"+":"")+eur(v),cls:v=>v>=0?"pos":"neg"},C_EUR("Reste à faire"),C_EUR("Nécessaire / sem."),C_EUR("Actuel / sem.")],
+    lines.map(l=>[l.s,l.t,l.rl,l.pct,l.pro,l.gap,l.rest,l.need,l.pace]).concat([["Total",T.t,T.rl,T.rl/T.t,T.t*frac,gap,rest,weeksLeft?rest/weeksLeft:0,T.rl/weeksDone]]),1);
+}
+
+function rBrands(){
+  const b = base(ROWS).filter(r=>!r.isAdj), N = period(b,S.year), P = period(b,S.year-1);
+  const bN = sumBy(N,"brand"), bP = sumBy(P,"brand"), tot = [...bN.values()].reduce((s,v)=>s+v,0);
+  const top = [...bN].sort((a,b)=>b[1]-a[1]).slice(0,15).map(x=>x[0]);
+  draw("cBrands",{type:"bar",data:{labels:top,datasets:[
+    {label:String(S.year),data:top.map(k=>bN.get(k)||0),backgroundColor:css("--plum"),borderRadius:3},
+    {label:String(S.year-1),data:top.map(k=>bP.get(k)||0),backgroundColor:css("--n1"),borderRadius:3}]},options:hbarOpts()});
+  const catOf = new Map(b.map(r=>[r.brand,r.cat])), ownOf = new Map(b.map(r=>[r.brand,r.own]));
+  const all = [...new Set([...bN.keys(),...bP.keys()])];
+  table("tBrands",[{t:"Marque"},{t:"Catégorie"},{t:"Type"},C_EUR(String(S.year)),C_EUR(String(S.year-1)),C_PCT("Évolution"),C_SHARE("Part")],
+    all.map(k=>[k,catOf.get(k)||"",ownOf.get(k)||"",bN.get(k)||0,bP.get(k)||0,pct(bN.get(k)||0,bP.get(k)||0),tot?(bN.get(k)||0)/tot:0]),3);
+  const arts = new Map(); N.forEach(r=>{ const k=r.ref; const o=arts.get(k)||{ref:r.ref,desig:r.desig,brand:r.brand,ca:0,n:0}; o.ca+=r.ca; o.n++; arts.set(k,o); });
+  table("tArticles",[{t:"Référence"},{t:"Désignation"},{t:"Marque"},C_EUR("CA HT"),{t:"Lignes",num:true}],
+    [...arts.values()].sort((a,b)=>b.ca-a.ca).slice(0,100).map(o=>[o.ref,o.desig,o.brand,o.ca,o.n]),3);
+}
+
+function rTerritories(){
+  const b = base(ROWS), N = period(b,S.year), P = period(b,S.year-1);
+  const zN = sumBy(N,"zone"), zP = sumBy(P,"zone");
+  const zones = [...new Set([...zN.keys(),...zP.keys()])].sort((a,b)=>(zN.get(b)||0)-(zN.get(a)||0));
+  draw("cZones",{type:"bar",data:{labels:zones,datasets:[
+    {label:String(S.year),data:zones.map(z=>zN.get(z)||0),backgroundColor:css("--plum"),borderRadius:3},
+    {label:String(S.year-1),data:zones.map(z=>zP.get(z)||0),backgroundColor:css("--n1"),borderRadius:3}]},options:baseOpts()});
+  const cN = [...sumBy(N,"canal")].sort((a,b)=>b[1]-a[1]);
+  draw("cCanal",{type:"doughnut",data:{labels:cN.map(c=>c[0]),datasets:[{data:cN.map(c=>c[1]),backgroundColor:PALETTE(),borderColor:"#fff",borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:"62%",plugins:{legend:{position:"bottom",labels:{boxWidth:10,usePointStyle:true}},tooltip:{callbacks:{label:c=>`${c.label} : ${eur(c.parsed)}`}}}}});
+  const pN = sumBy(N,"country"), pP = sumBy(P,"country"), zoneOf = new Map(b.map(r=>[r.country,r.zone]));
+  const tot = [...pN.values()].reduce((s,v)=>s+v,0);
+  const all = [...new Set([...pN.keys(),...pP.keys()])];
+  table("tCountries",[{t:"Pays"},{t:"Zone"},C_EUR(String(S.year)),C_EUR(String(S.year-1)),C_PCT("Évolution"),C_SHARE("Part")],
+    all.map(k=>[k,zoneOf.get(k)||"",pN.get(k)||0,pP.get(k)||0,pct(pN.get(k)||0,pP.get(k)||0),tot?(pN.get(k)||0)/tot:0]),2);
+}
+
+function rClients(){
+  const b = base(ROWS), N = period(b,S.year), P = period(b,S.year-1);
+  const agg = new Map();
+  N.forEach(r=>{ const o=agg.get(r.ckey)||{code:r.ckey,name:r.cname,socs:new Set(),country:r.country,canal:r.canal,internal:r.internal,ca:0,caP:0}; o.ca+=r.ca; o.socs.add(r.soc); agg.set(r.ckey,o); });
+  P.forEach(r=>{ const o=agg.get(r.ckey)||{code:r.ckey,name:r.cname,socs:new Set(),country:r.country,canal:r.canal,internal:r.internal,ca:0,caP:0}; o.caP+=r.ca; o.socs.add(r.soc); agg.set(r.ckey,o); });
+  const list = [...agg.values()].sort((a,b)=>b.ca-a.ca);
+  const pos = list.filter(o=>o.ca>0), tot = pos.reduce((s,o)=>s+o.ca,0);
+  let cum=0, n80=0; for (const o of pos){ cum+=o.ca; n80++; if (cum>=0.8*tot) break; }
+  $("paretoText").textContent = pos.length ? `${n80} clients sur ${pos.length} (${(n80/pos.length*100).toFixed(0)} %) réalisent 80 % du CA de la sélection.` : "Aucun client dans la sélection.";
+  const top = pos.slice(0,25); let c2=0;
+  draw("cPareto",{type:"bar",data:{labels:top.map(o=>o.name.length>22?o.name.slice(0,21)+"…":o.name),datasets:[
+    {label:"CA",data:top.map(o=>o.ca),backgroundColor:css("--plum"),borderRadius:3,yAxisID:"y"},
+    {label:"Part cumulée",type:"line",data:top.map(o=>(c2+=o.ca)/tot*100),borderColor:css("--amber"),backgroundColor:css("--amber"),pointRadius:2,borderWidth:2,yAxisID:"y1"}]},
+    options:Object.assign(baseOpts(),{scales:{x:{grid:{display:false},ticks:{maxRotation:60,minRotation:45,autoSkip:false,font:{size:10}}},y:{grid:{color:"#EEF0EC"},ticks:{callback:v=>short(v)}},y1:{position:"right",min:0,max:100,grid:{display:false},ticks:{callback:v=>v+" %"}}},
+      plugins:{legend:{position:"top",align:"start",labels:{boxWidth:10,usePointStyle:true}},tooltip:{callbacks:{label:c=>c.dataset.yAxisID==="y1"?`Part cumulée : ${c.parsed.y.toFixed(1).replace(".",",")} %`:`CA : ${eur(c.parsed.y)}`}}}})});
+  table("tClients",[{t:"Client"},{t:"Code"},{t:"Sociétés"},{t:"Pays"},{t:"Catégorie client"},C_EUR(String(S.year)),C_EUR(String(S.year-1)),C_PCT("Évolution"),{t:"Groupe"}],
+    list.map(o=>[o.name,o.code,[...o.socs].join(", "),o.country,o.canal,o.ca,o.caP,pct(o.ca,o.caP),o.internal?"Société du groupe":""]),5);
+}
+
+/* ---------- Analyse commerciale (Objectif 4) ---------- */
+const plain = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();
+function productName(des){
+  const d = plain(des);
+  const tester = /TESTEUR|TESTER/.test(d);
+  if (/COFF|\bSET\b|MINISET/.test(d)) return "Coffrets";
+  const FR = [["LAGUNA","Laguna"],["DALISSIME","Dalissime"],["DALILIGHT","Dalilight"],["DALIA","Dalia"],["RUBYLIPS","Eau de Rubylips"],["OCELOT","La Belle & l'Ocelot"],["SEA","Sea & Sun"],["RED","Crazy Red"],["FOR MEN","Dali for Men"],["EAU DE DALI","Eau de Dali"],["ROY SOLEIL","Le Roy Soleil"],["CLASSIC","Dali Classic"],["FEMININ","Dali Classic"]];
+  const hit = FR.find(([k]) => d.includes(k)); const fr = hit ? hit[1] : null;
+  if (!fr) return null;
+  let t = /EDP|EAU DE PARFUM/.test(d) ? "EDP" : (fr==="Dali Classic" && /\bPARFUM\b/.test(d)) ? "Parfum" : "EDT";
+  const m = d.match(/(\d+(?:[.,]\d+)?)\s*ML/); const size = m ? m[1].replace(",",".").replace(/\.0$/,"") : "?";
+  return `${fr} ${t} ${size} ml${tester?" testeur":""}`;
+}
+const isTesterOrPLV = r => /TESTEUR|TESTER|BLOTTER|SHOPPING BAG|^FLACON|ECHANT|VIAL|HALF SHELL/.test(plain(r.desig));
+function productKey(r){
+  if (CFG.PRODUCT_GROUPING_BRANDS.includes(r.brand)) { const n = productName(r.desig); if (n) return {k:`${r.brand}|${n}`, label:n}; }
+  const ref = String(r.ref ?? "").trim();
+  return {k: ref ? `ref|${ref}` : `des|${r.desig}`, label: String(r.desig ?? ref).trim()};
+}
+function concentration(values){
+  const pos = values.filter(v=>v>0).sort((a,b)=>b-a), tot = pos.reduce((s,v)=>s+v,0);
+  let cum=0, n=0; for (const v of pos){ if (cum >= 0.8*tot) break; cum+=v; n++; }
+  return {n, total:pos.length, tot};
+}
+function rAnalysis(){
+  const b = base(ROWS), N = period(b,S.year), P = period(b,S.year-1);
+  const yP = S.year-1, ms = months(), lastM = ms.length ? ms[ms.length-1] : 0;
+  // --- Saisonnalité
+  const allP = b.filter(r=>r.an===yP), mP = sumBy(allP,"mois"), mN = sumBy(N,"mois");
+  const totP = [...mP.values()].reduce((s,v)=>s+v,0);
+  const fullP = new Set(allP.map(r=>r.mois)).size === 12;
+  const caN = N.reduce((s,r)=>s+r.ca,0), caPsame = P.reduce((s,r)=>s+r.ca,0);
+  const g = caPsame ? caN/caPsame : null;
+  let cN=0, cP=0; const cumN=[], cumP=[], proj=[];
+  for (let m=1;m<=12;m++){ cP += mP.get(m)||0; cumP.push(cP); if (m<=lastM){ cN += mN.get(m)||0; cumN.push(cN); } else cumN.push(null); }
+  const restP = MONTHS.map((_,i)=>i+1).filter(m=>m>lastM).reduce((s,m)=>s+(mP.get(m)||0),0);
+  const canProject = !S.month && fullP && lastM>0 && lastM<12 && g!==null;
+  const landFlat = cN + restP, landTrend = cN + restP*(g ?? 1);
+  if (canProject){ let p=cN; for (let m=1;m<=12;m++){ if (m<lastM) proj.push(null); else if (m===lastM) proj.push(p); else { p += (mP.get(m)||0)*g; proj.push(p); } } }
+  $("hSeason").textContent = `Ligne pleine : ${S.year}. Ligne grise : ${yP}.` + (canProject ? ` Pointillés : atterrissage estimé si les mois restants suivent l'évolution actuelle (${pctTxt(g-1)}).` : "");
+  const ds = [
+    {label:String(S.year),data:cumN,borderColor:css("--plum"),backgroundColor:css("--plum"),borderWidth:2.5,pointRadius:2,tension:.2,spanGaps:false},
+    {label:String(yP),data:cumP,borderColor:css("--n1"),backgroundColor:css("--n1"),borderWidth:2,pointRadius:0,tension:.2}];
+  if (canProject) ds.push({label:"Atterrissage estimé",data:proj,borderColor:css("--plum"),borderDash:[6,5],borderWidth:2,pointRadius:0,tension:.2});
+  draw("cSeason",{type:"line",data:{labels:MONTHS,datasets:ds},options:baseOpts()});
+  const shares = MONTHS.map((_,i)=> totP ? (mP.get(i+1)||0)/totP : 0);
+  $("hMonthShare").textContent = fullP ? `Part de chaque mois dans le CA ${yP} (année complète).` : `Année ${yP} incomplète dans les données.`;
+  draw("cMonthShare",{type:"bar",data:{labels:MONTHS,datasets:[{label:`Part du CA ${yP}`,data:shares.map(v=>v*100),backgroundColor:shares.map((v,i)=>i+1>lastM?css("--amber"):css("--n1")),borderRadius:3}]},
+    options:Object.assign(baseOpts(),{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(1).replace(".",",")} % du CA ${yP}`}}},scales:{x:{grid:{display:false}},y:{grid:{color:"#EEF0EC"},ticks:{callback:v=>v+" %"}}}})});
+  // --- Croissance
+  const deltaChart = (id, key, rows) => {
+    const a = sumBy(rows.filter(r=>r.an===S.year), key), z = sumBy(rows.filter(r=>r.an===yP), key);
+    const ks = [...new Set([...a.keys(),...z.keys()])].map(k=>[k,(a.get(k)||0)-(z.get(k)||0)]).filter(x=>Math.abs(x[1])>=1);
+    const top = ks.sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,12).sort((x,y)=>y[1]-x[1]);
+    const o = hbarOpts(); o.plugins.legend = {display:false}; o.plugins.tooltip.callbacks.label = c => (c.parsed.x>=0?"+":"")+eur(c.parsed.x);
+    draw(id,{type:"bar",data:{labels:top.map(x=>x[0]),datasets:[{label:"Écart",data:top.map(x=>x[1]),backgroundColor:top.map(x=>x[1]>=0?css("--up"):css("--down")),borderRadius:3}]},options:o});
+  };
+  const NP = [...N,...P];
+  deltaChart("cGrowthBrand", r => r.isAdj ? "POSM et remises" : r.brand, NP);
+  deltaChart("cGrowthZone", "zone", NP);
+  // --- 80/20 produits
+  const prodRows = r => !r.isAdj && !["Design (honoraires)","Licences"].includes(r.cat) && !isTesterOrPLV(r);
+  const agg = new Map();
+  const add = (r, field) => { const {k,label} = productKey(r); const o = agg.get(k) || {label, brand:r.brand, refs:new Set(), ca:0, caP:0}; o[field]+=r.ca; if (r.ref) o.refs.add(String(r.ref)); if (field==="ca") o.label = label; agg.set(k,o); };
+  N.filter(prodRows).forEach(r=>add(r,"ca")); P.filter(prodRows).forEach(r=>add(r,"caP"));
+  const list = [...agg.values()].sort((a,b)=>b.ca-a.ca);
+  const pos = list.filter(o=>o.ca>0), tot = pos.reduce((s,o)=>s+o.ca,0);
+  let cum=0; const [tA,tB] = CFG.ABC;
+  pos.forEach(o=>{ const before = tot ? cum/tot : 0; cum += o.ca; o.cum = tot ? cum/tot : 0; o.cls = before < tA ? "A" : before < tB ? "B" : "C"; });
+  list.filter(o=>o.ca<=0).forEach(o=>{ o.cum=null; o.cls="–"; });
+  const nA = pos.filter(o=>o.cls==="A").length, nB = pos.filter(o=>o.cls==="B").length;
+  $("abcText").textContent = pos.length ? `${nA} produits sur ${pos.length} (${Math.round(nA/pos.length*100)} %) font 80 % du CA de la sélection (classe A), et ${nB} de plus mènent à 95 % (classe B).` : "Aucun produit vendu dans la sélection.";
+  table("tABC",[{t:"Produit"},{t:"Marque"},{t:"Références"},C_EUR(String(S.year)),C_EUR(String(yP)),C_PCT("Évolution"),C_SHARE("Part"),{t:"% cumulé",num:true,f:v=>v===null?"—":(v*100).toFixed(1).replace(".",",")+" %"},{t:"Classe"}],
+    list.map(o=>[o.label,o.brand,[...o.refs].slice(0,4).join(", ")+(o.refs.size>4?"…":""),o.ca,o.caP,pct(o.ca,o.caP),tot?Math.max(o.ca,0)/tot:0,o.cum,o.cls]),3);
+  // --- KPI
+  const cl = concentration([...sumBy(N.filter(r=>!r.isAdj),"ckey").values()]);
+  const br = [...sumBy(N.filter(r=>!r.isAdj),"brand")].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const brTot = br.reduce((s,x)=>s+x[1],0), top3 = br.slice(0,3);
+  const nd = fullP ? ((mP.get(11)||0)+(mP.get(12)||0))/totP : null;
+  $("kpisAna").innerHTML = kpiHTML([
+    canProject ? {lab:`Atterrissage estimé ${S.year}`, val:short(landTrend), sub:`${short(landFlat)} si la fin d'année fait comme ${yP}`}
+               : {lab:"Atterrissage estimé", val:"—", sub:"Disponible sur l'année en cours, mois complets"},
+    {lab:`Novembre et décembre ${yP}`, val: nd===null ? "—" : (nd*100).toFixed(0)+" %", sub:`du CA ${yP} : la fin d'année pèse lourd`},
+    {lab:"Clients qui font 80 % du CA", val:`${cl.n} sur ${cl.total}`, sub: cl.total ? `${Math.round(cl.n/cl.total*100)} % des clients` : ""},
+    {lab:"Produits en classe A", val:`${nA} sur ${pos.length}`, sub:"Font 80 % du CA produits"},
+    {lab:"Poids des 3 premières marques", val: brTot ? (top3.reduce((s,x)=>s+x[1],0)/brTot*100).toFixed(0)+" %" : "—", sub: top3.map(x=>x[0]).join(", ")}
+  ]);
+}
+
+function rChina(){
+  const all = ROWS.filter(r => r.country==="Chine");
+  const prod = all.filter(r=>!r.isAdj);
+  const years = [...new Set(all.map(r=>r.an))].sort();
+  const lastY = years[years.length-1] || S.year, prevY = lastY-1;
+  const byY = y => sumBy(prod.filter(r=>r.an===y),"brand");
+  const bL = byY(lastY), bP = byY(prevY);
+  const brands = [...new Set([...bL.keys(),...bP.keys(),...Object.keys(CFG.CHINA_TARGETS_2027)])].sort((a,b)=>(CFG.CHINA_TARGETS_2027[b]||0)-(CFG.CHINA_TARGETS_2027[a]||0) || (bL.get(b)||0)-(bL.get(a)||0));
+  const caL = prod.filter(r=>r.an===lastY).reduce((s,r)=>s+r.ca,0);
+  const adjL = all.filter(r=>r.an===lastY && r.isAdj).reduce((s,r)=>s+r.ca,0);
+  const target = Object.values(CFG.CHINA_TARGETS_2027).reduce((s,v)=>s+v,0);
+  const maxM = Math.max(0,...all.filter(r=>r.an===lastY).map(r=>r.mois));
+  const clients = [...new Set(all.map(r=>r.client))];
+  $("kpisChina").innerHTML = kpiHTML([
+    {lab:`CA brut ${lastY}`, val:short(caL), sub:`Janvier à ${MONTHS[Math.max(0,maxM-1)]}, hors POSM et remises`},
+    {lab:`POSM et remises ${lastY}`, val:short(adjL), sub:`CA net : ${short(caL+adjL)}`},
+    {lab:"Objectif 2027", val:short(target), sub:"Toutes marques, fixé par la direction"},
+    {lab:"Écart à combler", val:short(target-caL), sub:`Soit ×${caL?(target/caL).toFixed(1).replace(".",","):"—"} par rapport à ${lastY}`},
+    {lab:"Distributeurs", val:clients.length, sub:esc(clients.slice(0,2).join(", "))+(clients.length>2?"…":"")}
+  ]);
+  $("hChina").textContent = `${prevY} (à partir de juin pour les parfums), ${lastY} depuis janvier, et objectif 2027 par marque.`;
+  draw("cChina",{type:"bar",data:{labels:brands,datasets:[
+    {label:String(prevY),data:brands.map(k=>bP.get(k)||0),backgroundColor:css("--n1"),borderRadius:3},
+    {label:String(lastY),data:brands.map(k=>bL.get(k)||0),backgroundColor:css("--plum"),borderRadius:3},
+    {label:"Objectif 2027",data:brands.map(k=>CFG.CHINA_TARGETS_2027[k]||0),backgroundColor:css("--amber"),borderRadius:3}]},options:baseOpts()});
+  table("tChina",[{t:"Marque"},C_EUR(String(prevY)),C_EUR(String(lastY)),C_EUR("Objectif 2027")],
+    brands.map(k=>[k,bP.get(k)||0,bL.get(k)||0,CFG.CHINA_TARGETS_2027[k]||0]),3);
+  const keys=[]; for(const y of [prevY,lastY]) for(let m=1;m<=12;m++){ if(y===lastY && m>maxM) break; keys.push(y*100+m); }
+  const mm = sumBy(all,r=>r.an*100+r.mois);
+  draw("cChinaMonthly",{type:"bar",data:{labels:keys.map(k=>`${MONTHS[k%100-1]} ${String(Math.floor(k/100)).slice(2)}`),datasets:[{label:"CA net",data:keys.map(k=>mm.get(k)||0),backgroundColor:keys.map(k=>Math.floor(k/100)===lastY?css("--plum"):css("--n1")),borderRadius:3}]},
+    options:Object.assign(baseOpts(),{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)}}}})});
+}
+
+function rQuality(){
+  const bySoc = new Map(); ROWS.forEach(r=>{ const o=bySoc.get(r.soc)||{n:0,ca:0,min:1e9,max:0}; o.n++; o.ca+=r.ca; const k=r.an*100+r.mois; if(r.an){o.min=Math.min(o.min,k); o.max=Math.max(o.max,k);} bySoc.set(r.soc,o); });
+  const lab = k => k>=1e9||!k ? "—" : `${MONTHS[k%100-1]} ${Math.floor(k/100)}`;
+  table("tCoverage",[{t:"Société"},{t:"Du"},{t:"Au"},{t:"Lignes",num:true,f:v=>v.toLocaleString("fr-FR")},C_EUR("CA total")],
+    [...bySoc].map(([s,o])=>[s,lab(o.min),lab(o.max),o.n,o.ca]),0);
+  const s = f => ROWS.filter(f).reduce((a,r)=>a+r.ca,0), n = f => ROWS.filter(f).length;
+  const exCA = EXCLUDED.reduce((a,r)=>a+(+r.ca||0),0);
+  const rules = [
+    ["Dubaï exclue du périmètre (client externe, décision du sponsor)", EXCLUDED.length, exCA],
+    ["Honoraires de l'agence CB Design", n(r=>r.cat==="Design (honoraires)"), s(r=>r.cat==="Design (honoraires)")],
+    ["Redevances de licence (Pat McGrath, Formia)", n(r=>r.cat==="Licences"), s(r=>r.cat==="Licences")],
+    ["Clients en double regroupés sous un seul code", n(r=>r.merged), s(r=>r.merged)],
+    ["Ventes entre sociétés du groupe (exclues par défaut)", n(r=>r.internal), s(r=>r.internal)],
+    ["POSM et remises (sur une ligne à part)", n(r=>r.isAdj), s(r=>r.isAdj)],
+    ["Pays attribué à CBF par défaut (France)", n(r=>r.countrySource==="règle CBF"), s(r=>r.countrySource==="règle CBF")],
+    ["Pays déduit du nom du client", n(r=>r.countrySource==="nom du client"), s(r=>r.countrySource==="nom du client")],
+    ["E-commerce rattaché à l'Europe sans pays précis", n(r=>r.countrySource==="région e-commerce"), s(r=>r.countrySource==="région e-commerce")],
+    ["Ventes sans pays", n(r=>/pays non précisé|^Non précisé$/.test(r.country)), s(r=>/pays non précisé|^Non précisé$/.test(r.country))],
+    ["Ventes des sites e-commerce (catégorie « Site »)", n(r=>r.canal==="E-commerce (sites)"), s(r=>r.canal==="E-commerce (sites)")]
+  ];
+  table("tRules",[{t:"Règle"},{t:"Lignes",num:true,f:v=>v.toLocaleString("fr-FR")},C_EUR("CA concerné")],rules,2);
+  const ub = new Map(); ROWS.filter(r=>r.unmappedBrand || r.cat==="À confirmer").forEach(r=>{ const k=`${r.brand}|${r.cat}`; ub.set(k,(ub.get(k)||0)+r.ca); });
+  table("tUnmappedBrands",[{t:"Marque"},{t:"Statut"},C_EUR("CA")],[...ub].map(([k,v])=>{const [b,c]=k.split("|"); return [b,c==="À classer"?"Absente de la table":"Catégorie à confirmer",v];}),2);
+  const uc = new Map(); ROWS.filter(r=>r.unmappedCountry || /pays non précisé|^Non précisé$/.test(r.country)).forEach(r=>{ const k = !r.unmappedCountry ? `Sans pays : ${r.client}` : `Non reconnu : ${r.rawCountry}`; uc.set(k,(uc.get(k)||0)+r.ca); });
+  table("tUnmappedCountries",[{t:"Valeur"},C_EUR("CA")],[...uc].map(([k,v])=>[k,v]),1);
+}
+
+/* =========================================================================
+   Démarrage
+   ========================================================================= */
+function init(){
+  try{
+    const txt = $("embedded-data").textContent.trim();
+    if (txt && txt !== "__DATA__") { const p = JSON.parse(txt); RAW = decode(p); SOURCES = p.sources || {}; }
+  }catch(e){ notify("Les données intégrées sont illisibles. Importez les exports Sage BI.", true); }
+  rebuild(); fillFilters();
+  if (typeof Chart !== "undefined") {
+    Chart.defaults.font.family = css("--sans"); Chart.defaults.color = css("--muted"); Chart.defaults.font.size = 12;
+  } else notify("Les graphiques n'ont pas pu se charger : vérifiez la connexion internet, puis rechargez la page.", true);
+  document.querySelectorAll("#filters select, #filters input").forEach(el => el.addEventListener("change", render));
+  $("fileInput").addEventListener("change", e => { if (e.target.files.length) importFiles([...e.target.files]); e.target.value=""; });
+  $("downloadBtn").addEventListener("click", download);
+  $("csvBtn").addEventListener("click", exportCSV);
+  $("resetBtn").addEventListener("click", () => { Object.assign(S,{month:"",act:"",own:"",soc:"",cat:"",brand:"",zone:"",country:"",canal:"",client:"",internal:false,adj:true,year:null}); $("tInternal").checked=false; $("tAdj").checked=true; fillFilters(); render(); });
+  document.querySelectorAll("nav.tabs button").forEach(btn => btn.addEventListener("click", () => {
+    TAB = btn.dataset.tab;
+    document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b===btn)));
+    document.querySelectorAll("section[id^=tab-]").forEach(s => s.hidden = s.id !== "tab-"+TAB);
+    render();
+  }));
+  render();
+}
+init();
+</script>
+</body>
+</html>
